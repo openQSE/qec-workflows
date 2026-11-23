@@ -13,40 +13,64 @@ For hardware with microsecond-scale feedback requirements, the orchestration lay
 
 ## Candidate end-to-end flow
 
-The following sequence is a proposed division of responsibility. Specific target platforms may combine, omit, or move steps once their capabilities and control interfaces are known.
+The following sequence incorporates the [November 9 discussion](../minutes/11-09-26.md). It remains a proposed division of responsibility. Start with a small supported configuration, using DF2 initially and considering DF3 as available. Discovery may return a static configuration or query an existing vendor API. Resource bundles and decoder choices must reflect installed links, QEC-code compatibility, and any qubit-dependent decoder assignments.
 
 ```mermaid
 sequenceDiagram
-    participant WE as Workflow engine
+    participant WE as Workflow engine / distributed runtime
     participant WM as SLURM / workload manager
     participant AR as Application runtime
     participant CG as Circuit-generation scripts
     participant CP as QEC compiler
     participant FS as Facility / device service
-    participant DR as Device runtime
-    participant D as Decoder service / hardware
-    participant Q as QPU controller
+    participant DR as Node / quantum-subsystem runtime
+    participant S as QPU / Clifford+T simulator
+    participant Q as QPU / Quantum Machines controller
+    participant D as Decoder hardware / GPU
 
-    WE->>WM: Request resources and capacity estimates
-    WM->>FS: Request QPU admission and reservation
-    FS-->>WM: Admission decision and QPU allocation
-    WM-->>WE: Allocation and resource identities
-    WE->>AR: Run quantum workflow step
+    WE->>FS: Query supported hardware, connectivity, and decoders
+    FS-->>WE: Static configurations or vendor-reported capabilities
+    WE->>WM: Request supported resource bundle and capacity
+    WM->>FS: Request admission for selected quantum configuration
+    Note over WM,FS: Fixed decoders may belong to the quantum bundle.<br/>Reserve separate GPU resources only where supported.
+    FS-->>WM: Admission decision and resource identities
+    WM-->>WE: Allocation and supported configuration
+    WE->>AR: Run quantum workflow step within allocation
     AR->>CG: Generate logical circuit and experiment inputs
-    CG-->>AR: Logical circuit
-    AR->>CP: Compile with QEC plan and target capabilities
-    CP-->>AR: QPU executable(s) and QEC execution manifest
-    AR->>FS: Submit artifacts, allocation metadata, and shot policy
-    FS->>DR: Dispatch validated run
-    DR->>D: Configure decoder instances and syndrome routes
-    DR->>Q: Configure QPU/controller and load executable
-    DR->>D: Readiness check
-    DR->>Q: Start QEC execution
-    Q-->>DR: Results and execution status
+    CG-->>AR: Logical circuit and QEC-code requirements
+    AR->>FS: Query allocated target, calibration, and compatible decoders
+    FS-->>AR: Hardware metadata, fixed links, and supported decoder choices
+    AR->>AR: Choose compatible decoder where alternatives are exposed
+    AR->>CP: Compile circuit with QEC code and target metadata
+    Note over AR,CP: Use calibration for mapping / simulation as supported.<br/>Compiler use of classical-resource metadata remains open.
+    CP-->>AR: Encoded circuit and execution-intent metadata
+    Note over CP,DR: Encoding and decoding must use a compatible code.<br/>Placement and decoder invocation are runtime responsibilities.
+    AR->>FS: Submit artifacts, decoder intent, allocation, and shot policy
+    FS->>DR: Dispatch validated run through supported submission API
+    Note over FS,DR: QDMI is a submission API. It is not the full runtime.<br/>Node / subsystem boundary depends on the target platform.
+    DR->>DR: Resolve placement within available topology and fixed links
+    DR->>D: Configure compatible decoder and launch work as needed
+    Note over DR,D: Use vendor interfaces or CUDA / ROCm as appropriate.<br/>No new management service is assumed for every prototype.
+    DR->>S: Load executable and experiment configuration
+    DR->>Q: Configure syndrome and feedback paths
+    DR->>D: Confirm decoder readiness
+    DR->>Q: Confirm controller readiness
+    DR->>S: Start execution
+    Note over S,D: Direct data path after setup. Orchestration is outside per-round transfers.
+    loop QEC rounds in the proposed simulator / controls testbed
+        S->>Q: Syndromes from simulated circuit
+        Q->>D: Syndrome stream over installed links
+        D-->>Q: Decoding result / correction
+        Q-->>S: Apply correction to simulator
+    end
+    Note over S,D: Planned Clifford+T to Quantum Machines to Deltaflow integration.<br/>IQM and Deltaflow are not currently connected for this loop.<br/>Physical targets adapt the internal loop to their control interfaces.
+    S-->>DR: Final results and execution status
     DR-->>FS: Results and run telemetry
     FS-->>AR: Results and status
     AR->>AR: Resume classical computation
 ```
+
+The exact runtime layering and metadata contract remain open. A vendor may manage decoding inside its quantum subsystem; an experimental configuration may expose separate decoder resources. The first integration should expose only the supported subset and may use preconfigured choices, while retaining manual setup for developing prototypes. Later compilation or circuit adjustment requires a platform-specific timing boundary and is not assumed to run in the per-round feedback loop.
 
 ### Persistent platform configuration
 

@@ -3,3 +3,7 @@
 .agents/
 .aws/
 .codex/
+
+# ElectroBoy local runtime state
+.electroboy/local/
+.electroboy/shared/runs/*/progress/
