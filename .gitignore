@@ -7,3 +7,6 @@
 # ElectroBoy local runtime state
 .electroboy/local/
 .electroboy/shared/runs/*/progress/
+
+# Removed meeting document: prevent accidental reintroduction
+/docs/rust-infra.md
