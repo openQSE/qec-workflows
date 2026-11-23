@@ -80,6 +80,6 @@ The relative links below point to the local knowledge base outside this project.
 | [Admission standard](../../../../openQSE/QFw-release-v0.1/repos-main-sync/qhw-admission/docs/qhw-admission-standard.md), [scheduler](../../../../openQSE/QFw-release-v0.1/repos-main-sync/qhw-scheduler/README.md) | Capacity and task dispatch are distinct responsibilities. |
 | [Backline workflow](../../../../openQSE/QFw-release-v0.1/repos-main-sync/backline-workflow.md) | Candidate resource-side controller/decoder/transport setup. |
 | [Hardware data schemas](../../../../openQSE/QFw-release-v0.1/repos-main-sync/qhw-data/README.md), [characterization workflows](../../../../openQSE/QFw-release-v0.1/repos-main-sync/qhw-characterization/README.md) | Versioned metadata, calibration, pilots, and the existing memory-workflow limitations. |
-| [October 19 minutes](../../minutes/10-19-2026.md) | Questions about modular QEC, hybrid programs, and timing domains. |
+| [Meeting minutes — sign-in required](https://openqse.atlassian.net/wiki/spaces/Collaborat/folder/248086531) | Questions about modular QEC, hybrid programs, and timing domains. |
 
 Vendor evidence is linked alongside the claims in files 05 and 06. Exact board connectors, QECi fields, management SDK calls, supported telemetry, and deployed firmware must be established with the actual system. The reviewed public QECi page describes the interface and offers specification access through a form; the full protocol specification was not inspected.

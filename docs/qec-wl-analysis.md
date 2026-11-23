@@ -13,7 +13,7 @@ For hardware with microsecond-scale feedback requirements, the orchestration lay
 
 ## Candidate end-to-end flow
 
-The following sequence incorporates the [November 9 discussion](../minutes/11-09-26.md). It remains a proposed division of responsibility. Start with a small supported configuration, using DF2 initially and considering DF3 as available. Discovery may return a static configuration or query an existing vendor API. Resource bundles and decoder choices must reflect installed links, QEC-code compatibility, and any qubit-dependent decoder assignments.
+The following sequence incorporates the [November 9 discussion in Confluence — sign-in required](https://openqse.atlassian.net/wiki/spaces/Collaborat/folder/248086531). It remains a proposed division of responsibility. Start with a small supported configuration, using DF2 initially and considering DF3 as available. Discovery may return a static configuration or query an existing vendor API. Resource bundles and decoder choices must reflect installed links, QEC-code compatibility, and any qubit-dependent decoder assignments.
 
 ```mermaid
 sequenceDiagram

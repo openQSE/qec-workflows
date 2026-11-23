@@ -10,3 +10,8 @@
 
 # Removed meeting document: prevent accidental reintroduction
 /docs/rust-infra.md
+
+# Meeting records are maintained in Confluence
+/minutes/
+/10-19-2026.md
+/transcript.dox

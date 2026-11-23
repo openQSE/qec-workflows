@@ -14,7 +14,7 @@ Diagrams use Mermaid and can be viewed in GitHub's Markdown renderer.
 | --- | --- |
 | [QEC workflow guide](docs/qec-workflows/README.md) | Numbered sequence diagrams, component relationships, shared actors, and open questions. |
 | [QEC workflow analysis](docs/qec-wl-analysis.md) | Background analysis of responsibilities, physical mapping, decoder binding, and timing domains. |
-| [October 19 meeting minutes](10-19-2026.md) | Initial discussion of modular QEC workflows and stack integration. |
+| [Meeting minutes — sign-in required](https://openqse.atlassian.net/wiki/spaces/Collaborat/folder/248086531) | Meeting records are maintained in openQSE Confluence; access is managed there. |
 
 The documents distinguish proposed architecture from documented interfaces.
 Meeting notes are inputs to the design rather than specifications. Some source
