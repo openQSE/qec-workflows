@@ -2,6 +2,7 @@
 type: markdown
 ---
 
+
 # openQSE QEC Reference Architecture
 
 This architecture connects hybrid quantum applications and HPC orchestration
@@ -86,10 +87,15 @@ flowchart TB
 
     PKG --> EX
 
+    subgraph EXECUTION[" "]
+        direction LR
+
+        CAL["Classical Calibration / Optimization<br/>CPU / GPU processing<br/>Evaluate and optimize decoder weights"]
+
     subgraph DP["REAL-TIME DATA PLANE"]
         direction TB
 
-        QPU["QPU + Quantum Control System"]
+        QPU["QPU or Sim + Quantum Control System"]
 
         D1["Tier 1 Decoder<br/>Deltaflow / IBM<br/>Low-latency decoding"]
 
@@ -99,7 +105,9 @@ flowchart TB
 
         FRAME["Correction / Pauli-Frame Manager"]
 
-        QPU -->|"Syndrome measurements<br/>QECi or compatible interface"| D1
+        QPU -->|"Measurement stream<br/>Syndromes + optional leakage information<br/>QECi or compatible interface"| D1
+
+        D1 -->|"Optional feedback between decoding passes<br/>X/Z results update the next pass"| D1
 
         D1 -->|"Intermediate decoding data"| IF
         IF --> D2
@@ -109,6 +117,10 @@ flowchart TB
         D1 -->|"Optional fast-path corrections"| FRAME
 
         FRAME -->|"Correction instructions<br/>or frame updates"| QPU
+    end
+
+        CAL -->|"Reconfigure decoder<br/>Validated weights / model between experiments"| D1
+        D1 -->|"Export captured syndromes<br/>Measurement metadata / decoding results"| CAL
     end
 
     CFG -.->|"1 Configure"| QPU
@@ -122,12 +134,68 @@ flowchart TB
     classDef interface fill:#dbeafe,stroke:#2563eb,color:#1e40af
     classDef hardware fill:#fef3c7,stroke:#d97706,color:#78350f
 
-    class EX,CFG control
+    class EX,CFG,CAL control
     class D1,D2 decoder
     class IF,FRAME interface
     class QPU hardware
     style PKG fill:#e2e8f0,stroke:#64748b,color:#172033
+    style EXECUTION fill:transparent,stroke:none
 ```
+
+The **Classical Calibration / Optimization** box is outside the real-time data
+plane. It receives captured syndromes, relevant measurement metadata, and
+decoding results exported by the decoder system. CPU or GPU processing evaluates
+candidate weights against the recorded data and returns validated weights or a
+model to reconfigure the decoder between experiments. Reference outcomes from
+suitable calibration experiments are needed when evaluating logical error
+performance. Exporting only aggregate statistics or final corrections may lose
+information required to evaluate alternative weights.
+
+This loop follows the between-experiment calibration process described in
+[Riverlane's Faster Decoder Recalibration for Quantum Error Correction](https://www.riverlane.com/news/faster-decoder-recalibration-for-quantum-error-correction).
+The decoder export and reconfiguration arrows are proposed integration points;
+that publication does not establish a hardware export API or a configuration
+protocol. Configuration updates must be coordinated with the executor's run
+lifecycle. The calibration process may use shared classical resources and is
+outside the per-round correction deadline.
+
+Two optional inputs can improve runtime decoding accuracy:
+
+- **Leakage information from quantum readout.** Where the hardware can
+  distinguish a leaked state from computational states, the quantum control
+  system can provide leakage flags associated with the measured qubit and
+  round. The decoder's adaptivity engine combines these flags with the known
+  circuit interactions to modify the decoding graph for errors made more likely
+  by leakage. Riverlane's LCD paper describes precomputed adaptations applied
+  at runtime. Its Deltakit example supplies `leakage_flags` separately from
+  detector events and compares decoding with and without leakage awareness.
+  Those separate simulation API arguments do not imply separate hardware
+  interfaces. The diagram places the leakage information in the same
+  control-to-decoder measurement stream. Riverlane's
+  [QECi introduction](https://www.riverlane.com/news/introducing-the-quantum-error-correction-interface)
+  describes readout payloads and message headers on this connection. The exact
+  leakage encoding and support in the deployed QECi version require checking
+  the formal specification and implementation. See also the
+  [LCD paper, Sections II.1 and II.2.2](https://arxiv.org/html/2411.10343v2)
+  and the
+  [leakage-aware decoding example](https://deltakit.riverlane.com/api/docs/examples/notebooks/simulation/leakage-aware_decoding.html).
+- **Results from another decoding pass.** X and Z errors can be correlated.
+  Results from decoding one component can change the graph weights used to
+  decode the other component in a subsequent pass. Riverlane discusses this
+  mechanism in [Section II.1 of the LCD paper](https://arxiv.org/html/2411.10343v2#S2.SS1)
+  and identifies two-pass correlated decoding as a further use of its
+  adaptivity engine. The self-loop on Tier 1 represents feedback between
+  compatible decoding passes within a decoder. It does not establish a
+  Tier 2-to-Tier 1 protocol or imply that inner-code and outer-code decoders
+  can exchange such results without an agreed semantic interface.
+
+These paths are candidates where the selected decoder and hardware support
+them. They operate within the execution data plane. They are distinct from
+recalibrating decoder weights between experiments and from sending corrections
+back to quantum control. Capability discovery and configuration must establish
+the supported event formats, circuit context, and timing requirements. The
+sources describe algorithms and a simulation API, rather than a complete
+Deltaflow wire protocol for these inputs.
 
 The executor manages configuration and lifecycle through a control plane.
 Syndrome data and decoding results flow directly through the data plane. The
@@ -165,6 +233,20 @@ their programmatic configuration and interoperability require validation.
 
 ## References
 
+- [From Minutes to Seconds: Faster Decoder Recalibration for Quantum Error Correction](https://www.riverlane.com/news/faster-decoder-recalibration-for-quantum-error-correction)
+  describes Riverlane's classical optimization loop for decoder weights,
+  evaluation through batch decoding, and GPU acceleration. Recalibration runs
+  between experiments to reduce mismatch as device noise drifts.
+- [Local Clustering Decoder as a fast and adaptive hardware decoder for the surface code](https://arxiv.org/abs/2411.10343)
+  by Riverlane researchers, published in
+  [Nature Communications 16, 11048 (2025)](https://doi.org/10.1038/s41467-025-66773-x).
+  Describes the adaptivity engine, runtime leakage heralding, and the use of
+  correlated X/Z decoding results to modify decoding graphs. The demonstrated
+  leakage performance uses a circuit-level noise model and FPGA decoding.
+- [Leakage-Aware Decoding with the Local Clustering Decoder](https://deltakit.riverlane.com/api/docs/examples/notebooks/simulation/leakage-aware_decoding.html)
+  is Riverlane's Deltakit example showing explicit leakage-flag inputs and
+  comparisons of leakage-unaware, leakage-aware, and weighted leakage-aware
+  decoding on simulated circuits.
 - [NVIDIA Ising decoding](https://developer.nvidia.com/blog/nvidia-ising-introduces-ai-powered-workflows-to-build-fault-tolerant-quantum-systems/)
   describes neural-network pre-decoders used with global decoders such as
   PyMatching. It presents a real-time workflow using GPU and CPU resources.
